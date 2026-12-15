@@ -1,0 +1,26 @@
+{
+  "name": "edemy-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "seed": "node src/seed/seedCourses.js",
+    "test": "node --test tests"
+  },
+  "dependencies": {
+    "@clerk/express": "^1.4.3",
+    "@google/genai": "^2.32.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "edemy-fullstack": "file:..",
+    "express": "^4.21.2",
+    "mongoose": "^8.9.5",
+    "nodemailer": "^10.6.3"
+  },
+  "devDependencies": {
+    "supertest": "^7.0.0"
+  }
+}
