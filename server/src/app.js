@@ -23,7 +23,8 @@ app.use(
       if (
         !origin ||
         allowedOrigins.includes(origin) ||
-        /^https:\/\/[a-z0-9-]+\.embarko\.app$/i.test(origin)
+        /^https:\/\/[a-z0-9-]+\.embarko\.app$/i.test(origin) ||
+        /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)
       ) {
         return callback(null, true);
       }
