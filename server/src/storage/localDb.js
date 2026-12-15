@@ -11,6 +11,10 @@ function generateObjectId() {
   return crypto.randomBytes(12).toString('hex');
 }
 
+function deterministicObjectId(seedKey) {
+  return crypto.createHash('sha256').update(seedKey).digest('hex').slice(0, 24);
+}
+
 function getDbFilePath() {
   const baseDir = process.env.DATA_DIR || path.join(os.tmpdir(), 'edemy-data');
   return path.join(baseDir, 'edemy-data.json');
@@ -37,13 +41,13 @@ function createInitialStore() {
     price: 0,
     discount: 0,
     ...deepClone(c),
-    _id: generateObjectId(),
+    _id: deterministicObjectId(`course:${c.slug || c.title}`),
     createdAt: nowIso,
     updatedAt: nowIso,
   }));
 
   const adminUser = {
-    _id: generateObjectId(),
+    _id: deterministicObjectId('user:admin@edemy.com'),
     clerkId: undefined,
     name: 'Edemy Admin',
     certificateName: '',
@@ -60,7 +64,7 @@ function createInitialStore() {
   };
 
   const studentUser = {
-    _id: generateObjectId(),
+    _id: deterministicObjectId('user:student@edemy.com'),
     clerkId: undefined,
     name: 'Demo Student',
     certificateName: 'Demo Student',
@@ -80,7 +84,7 @@ function createInitialStore() {
   if (courses.length >= 8) {
     enrollments.push(
       {
-        _id: generateObjectId(),
+        _id: deterministicObjectId(`enrollment:student:${courses[0].slug}`),
         userId: studentUser._id,
         user: studentUser._id,
         course: courses[0]._id,
@@ -94,7 +98,7 @@ function createInitialStore() {
         updatedAt: nowIso,
       },
       {
-        _id: generateObjectId(),
+        _id: deterministicObjectId(`enrollment:student:${courses[7].slug}`),
         userId: studentUser._id,
         user: studentUser._id,
         course: courses[7]._id,
