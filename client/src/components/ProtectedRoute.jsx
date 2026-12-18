@@ -20,10 +20,10 @@ export default function ProtectedRoute({ children, requireAdmin = false }) {
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-8 dark:border-rose-900 dark:bg-rose-950/40">
           <ShieldAlert className="mx-auto h-10 w-10 text-rose-600 dark:text-rose-400" />
           <h2 className="mt-4 text-xl font-bold text-slate-900 dark:text-white">
-            Admin Access Required
+            Educator Access Required
           </h2>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-            This area is restricted to administrators. Sign in with an admin
+            This area is restricted to educators. Sign in with an educator
             account to manage courses, enrollments, and users.
           </p>
           <Link

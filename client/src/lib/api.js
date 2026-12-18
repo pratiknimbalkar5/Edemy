@@ -50,6 +50,13 @@ export async function updateUserProfile(payload, token) {
   return data.user;
 }
 
+export async function updateRoadmapProgressApi(payload, token) {
+  const { data } = await apiClient.patch('/auth/roadmap-progress', payload, {
+    headers: authHeader(token),
+  });
+  return data.roadmapProgress;
+}
+
 export async function fetchMyNotifications(token) {
   const { data } = await apiClient.get('/auth/notifications', {
     headers: authHeader(token),
@@ -81,6 +88,16 @@ export async function generateTopicAiGuide(topic, level = 'Beginner') {
     level,
   });
   return data;
+}
+
+export async function askLectureDoubtApi(courseId, payload) {
+  const { data } = await apiClient.post(`/courses/${courseId}/lecture-doubt`, payload);
+  return data.reply;
+}
+
+export async function fetchLectureQuizApi(courseId, payload) {
+  const { data } = await apiClient.post(`/courses/${courseId}/lecture-quiz`, payload);
+  return data.quiz;
 }
 
 export async function fetchRoadmaps() {
@@ -116,6 +133,15 @@ export async function toggleLectureProgress(courseId, lectureId, token) {
   const { data } = await apiClient.patch(
     `/enrollments/${courseId}/progress`,
     { lectureId },
+    { headers: authHeader(token) }
+  );
+  return data;
+}
+
+export async function updateLearnerActivityApi(courseId, payload, token) {
+  const { data } = await apiClient.patch(
+    `/enrollments/${courseId}/activity`,
+    payload,
     { headers: authHeader(token) }
   );
   return data;

@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { ImagePlus, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import LoadingSpinner from '../../components/LoadingSpinner';
@@ -55,6 +55,63 @@ export default function AdminCourseFormPage() {
   const [loading, setLoading] = useState(isEditing);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [thumbPreviewError, setThumbPreviewError] = useState(false);
+  const [thumbStatusMsg, setThumbStatusMsg] = useState('');
+
+  function normalizeThumbnailPreviewUrl(raw = '') {
+    const val = String(raw || '').trim();
+    if (!val) return '';
+    const ytMatch = val.match(
+      /(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
+    );
+    if (ytMatch) {
+      return `https://img.youtube.com/vi/${ytMatch[1]}/hqdefault.jpg`;
+    }
+    const driveMatch = val.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/);
+    if (driveMatch) {
+      return `https://lh3.googleusercontent.com/d/${driveMatch[1]}`;
+    }
+    return val;
+  }
+
+  function handleThumbnailFileUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setThumbStatusMsg('');
+    setThumbPreviewError(false);
+
+    if (file.type === 'image/svg+xml') {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setForm((prev) => ({ ...prev, thumbnail: String(reader.result || '') }));
+        setThumbStatusMsg(`Loaded SVG: ${file.name}`);
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 800;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL('image/jpeg', 0.82);
+        setForm((prev) => ({ ...prev, thumbnail: compressed }));
+        setThumbStatusMsg(`Uploaded & optimized: ${file.name}`);
+      };
+      img.onerror = () => {
+        setThumbStatusMsg('Could not read that image file. Try PNG, JPG, WebP, or SVG.');
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  }
 
   useEffect(() => {
     if (!isEditing) return;
@@ -387,15 +444,91 @@ export default function AdminCourseFormPage() {
 
         <div className="sm:col-span-2">
           <label className="block text-xs font-semibold uppercase text-slate-600 dark:text-slate-300">
-            Thumbnail Image URL
+            Manual Course Thumbnail (Image URL, Path, YouTube URL, or File Upload)
           </label>
-          <input
-            type="url"
-            value={form.thumbnail}
-            onChange={(e) => setForm({ ...form, thumbnail: e.target.value })}
-            placeholder="https://images.unsplash.com/..."
-            className={inputClass}
-          />
+          <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              value={form.thumbnail}
+              onChange={(e) => {
+                setThumbPreviewError(false);
+                setThumbStatusMsg('');
+                setForm({ ...form, thumbnail: e.target.value });
+              }}
+              onBlur={() => {
+                const normalized = normalizeThumbnailPreviewUrl(form.thumbnail);
+                if (normalized !== form.thumbnail) {
+                  setForm((prev) => ({ ...prev, thumbnail: normalized }));
+                  setThumbStatusMsg('Converted link to direct thumbnail image URL.');
+                }
+              }}
+              placeholder="Paste image URL, YouTube video URL, /thumbnails/... path, or upload a file"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+            <label className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300">
+              <ImagePlus className="h-4 w-4" />
+              Upload Image
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleThumbnailFileUpload}
+                className="hidden"
+              />
+            </label>
+            {form.thumbnail && (
+              <button
+                type="button"
+                onClick={() => {
+                  setForm((prev) => ({ ...prev, thumbnail: '' }));
+                  setThumbPreviewError(false);
+                  setThumbStatusMsg('');
+                }}
+                className="inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <X className="h-3.5 w-3.5" />
+                Clear
+              </button>
+            )}
+          </div>
+
+          {thumbStatusMsg && (
+            <p className="mt-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+              {thumbStatusMsg}
+            </p>
+          )}
+
+          {form.thumbnail && (
+            <div className="mt-3 flex items-center gap-4 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
+              {!thumbPreviewError ? (
+                <img
+                  src={normalizeThumbnailPreviewUrl(form.thumbnail)}
+                  alt="Thumbnail preview"
+                  onLoad={() => setThumbPreviewError(false)}
+                  onError={() => setThumbPreviewError(true)}
+                  className="h-20 w-36 shrink-0 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
+                />
+              ) : (
+                <div className="flex h-20 w-36 shrink-0 items-center justify-center rounded-lg border border-rose-300 bg-rose-50 px-2 text-center text-[11px] font-semibold text-rose-600 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+                  Image failed to load
+                </div>
+              )}
+              <div className="min-w-0 text-xs text-slate-600 dark:text-slate-300">
+                <p className="font-semibold text-slate-800 dark:text-slate-100">
+                  Live Thumbnail Preview
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                  {form.thumbnail.startsWith('data:')
+                    ? 'Uploaded local image (embedded cleanly)'
+                    : normalizeThumbnailPreviewUrl(form.thumbnail)}
+                </p>
+                {thumbPreviewError && (
+                  <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
+                    That URL did not return a direct image. Try uploading a file or pasting a direct `.jpg/.png/.svg` URL.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="sm:col-span-2 flex items-center gap-2.5 pt-2">

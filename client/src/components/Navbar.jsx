@@ -149,7 +149,7 @@ export default function Navbar() {
           {isAdmin && (
             <NavLink to="/admin" className={navLinkClass}>
               <LayoutDashboard className="h-4 w-4" />
-              Admin
+              Educator
             </NavLink>
           )}
         </nav>
@@ -201,7 +201,7 @@ export default function Navbar() {
                       {user?.name}
                     </p>
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">
-                      {isAdmin ? 'Admin' : 'Student'}
+                      {isAdmin ? 'Educator' : 'Student'}
                     </p>
                   </div>
                   <ChevronDown
@@ -244,7 +244,7 @@ export default function Navbar() {
                           ) : (
                             <UserIcon className="h-3 w-3" />
                           )}
-                          Role: {isAdmin ? 'Admin' : 'Student'}
+                          Role: {isAdmin ? 'Educator' : 'Student'}
                         </span>
                       </div>
                     </div>
@@ -268,7 +268,7 @@ export default function Navbar() {
                             className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 dark:text-slate-200 dark:hover:bg-slate-800"
                           >
                             <LayoutDashboard className="h-4 w-4 text-indigo-500" />
-                            Admin Dashboard
+                            Educator Dashboard
                           </Link>
                           <Link
                             to="/admin/courses"
@@ -420,7 +420,7 @@ export default function Navbar() {
                 onClick={() => setMobileOpen(false)}
                 className="text-sm font-medium text-indigo-600 dark:text-indigo-400"
               >
-                Admin Dashboard
+                Educator Dashboard
               </Link>
             )}
 
@@ -436,7 +436,7 @@ export default function Navbar() {
                         onClick={() => setMobileOpen(false)}
                         className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
                       >
-                        {user?.name} ({isAdmin ? 'Admin' : 'Student'}) • View Profile
+                        {user?.name} ({isAdmin ? 'Educator' : 'Student'}) • View Profile
                       </Link>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         {user?.email}

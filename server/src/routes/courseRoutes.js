@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import {
   addCourseReview,
+  askLectureDoubt,
   generateTopicAiGuide,
   getCourseAiGuide,
   getCourseById,
+  getLectureQuiz,
   getStackRoadmaps,
   listCourses,
 } from '../controllers/courseController.js';
@@ -16,6 +18,8 @@ router.post('/ai-topic-guide', generateTopicAiGuide);
 router.get('/', listCourses);
 router.get('/:id', getCourseById);
 router.get('/:id/ai-guide', getCourseAiGuide);
+router.post('/:id/lecture-doubt', askLectureDoubt);
+router.post('/:id/lecture-quiz', getLectureQuiz);
 router.post('/:id/reviews', requireAuth, addCourseReview);
 
 export default router;

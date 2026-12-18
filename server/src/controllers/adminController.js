@@ -328,6 +328,27 @@ export async function updateUserRole(req, res, next) {
   }
 }
 
+function normalizeThumbnailInput(raw = '') {
+  const val = String(raw || '').trim();
+  if (!val) return '';
+
+  // Support YouTube watch/short/embed URLs pasted as thumbnail by resolving official HQ thumbnail
+  const ytMatch = val.match(
+    /(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
+  );
+  if (ytMatch) {
+    return `https://img.youtube.com/vi/${ytMatch[1]}/hqdefault.jpg`;
+  }
+
+  // Support Google Drive share links -> direct image thumbnail endpoint
+  const driveMatch = val.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/);
+  if (driveMatch) {
+    return `https://lh3.googleusercontent.com/d/${driveMatch[1]}`;
+  }
+
+  return val;
+}
+
 function buildCoursePayload(body, currentUser) {
   return {
     title: body.title,
@@ -341,7 +362,7 @@ function buildCoursePayload(body, currentUser) {
     courseType: body.courseType || 'Multi-Video',
     price: 0,
     discount: 0,
-    thumbnail: body.thumbnail || '',
+    thumbnail: normalizeThumbnailInput(body.thumbnail),
     instructorName:
       body.instructorName || currentUser?.name || 'Edemy Instructor',
     instructorId: currentUser?.clerkId || String(currentUser?._id || ''),

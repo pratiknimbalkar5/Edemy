@@ -13,6 +13,10 @@ function sanitizeUser(user) {
     imageUrl: user.imageUrl || '',
     role: user.role,
     authProvider: user.authProvider,
+    roadmapProgress:
+      user.roadmapProgress && typeof user.roadmapProgress === 'object'
+        ? user.roadmapProgress
+        : {},
   };
 }
 
@@ -141,6 +145,51 @@ export async function updateProfile(req, res, next) {
       success: true,
       message: 'Profile updated successfully.',
       user: sanitizeUser(user),
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function updateRoadmapProgress(req, res, next) {
+  try {
+    const { key, completed, progress } = req.body || {};
+    const user = req.currentUser;
+    const current =
+      user.roadmapProgress && typeof user.roadmapProgress === 'object'
+        ? { ...user.roadmapProgress }
+        : {};
+
+    if (typeof key === 'string' && key.trim()) {
+      const cleanKey = key.trim().slice(0, 120);
+      if (completed) {
+        current[cleanKey] = true;
+      } else {
+        delete current[cleanKey];
+      }
+    } else if (progress && typeof progress === 'object' && !Array.isArray(progress)) {
+      for (const [k, v] of Object.entries(progress)) {
+        const cleanKey = String(k).trim().slice(0, 120);
+        if (!cleanKey) continue;
+        if (v) current[cleanKey] = true;
+        else delete current[cleanKey];
+      }
+    } else {
+      return res.status(400).json({
+        success: false,
+        message: 'A valid milestone key or progress map is required.',
+      });
+    }
+
+    user.roadmapProgress = current;
+    if (typeof user.markModified === 'function') {
+      user.markModified('roadmapProgress');
+    }
+    await user.save();
+
+    return res.json({
+      success: true,
+      roadmapProgress: current,
     });
   } catch (err) {
     return next(err);

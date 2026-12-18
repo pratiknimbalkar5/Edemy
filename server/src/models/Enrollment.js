@@ -40,6 +40,14 @@ const enrollmentSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    lastWatchedLectureId: {
+      type: String,
+      default: '',
+    },
+    lectureNotes: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
     enrolledAt: {
       type: Date,
       default: Date.now,
@@ -59,6 +67,12 @@ const Enrollment = createDualModel(MongooseEnrollment, 'enrollments', {
     doc.completedLectures = Array.isArray(doc.completedLectures)
       ? doc.completedLectures
       : [];
+    if (typeof doc.lastWatchedLectureId !== 'string') {
+      doc.lastWatchedLectureId = '';
+    }
+    if (!doc.lectureNotes || typeof doc.lectureNotes !== 'object') {
+      doc.lectureNotes = {};
+    }
     if (!doc.enrolledAt) doc.enrolledAt = new Date().toISOString();
   },
 });

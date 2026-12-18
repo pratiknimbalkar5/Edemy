@@ -234,6 +234,43 @@ describe('Edemy Full-Stack API & MongoDB Integration', () => {
     assert.equal(reviewRes.status, 201);
     assert.equal(reviewRes.body.ratingAverage, 5);
 
+    // Interactive roadmap progress tracking
+    const roadmapProgressRes = await request(app)
+      .patch('/api/auth/roadmap-progress')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ key: 'stack:mern:step:1', completed: true });
+    assert.equal(roadmapProgressRes.status, 200);
+    assert.equal(roadmapProgressRes.body.roadmapProgress['stack:mern:step:1'], true);
+
+    // Personal lecture notes & resume-where-you-left-off activity
+    const activityRes = await request(app)
+      .patch(`/api/enrollments/${courseId}/activity`)
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({
+        lastWatchedLectureId: 'lec-1',
+        noteLectureId: 'lec-1',
+        noteText: 'Remember key concepts',
+      });
+    assert.equal(activityRes.status, 200);
+    assert.equal(activityRes.body.lastWatchedLectureId, 'lec-1');
+    assert.equal(
+      activityRes.body.lectureNotes['lec-1'],
+      'Remember key concepts'
+    );
+
+    // AI Doubt Solver & 3-Question Lecture Checkpoint
+    const doubtRes = await request(app)
+      .post(`/api/courses/${courseId}/lecture-doubt`)
+      .send({ lectureId: 'lec-1', question: 'Explain this lesson' });
+    assert.equal(doubtRes.status, 200);
+    assert.ok(doubtRes.body.reply.answer);
+
+    const quizRes = await request(app)
+      .post(`/api/courses/${courseId}/lecture-quiz`)
+      .send({ lectureId: 'lec-1' });
+    assert.equal(quizRes.status, 200);
+    assert.equal(quizRes.body.quiz.questions.length, 3);
+
     // Admin dashboard returns free-platform metrics
     const dashRes = await request(app)
       .get('/api/admin/dashboard')
@@ -242,5 +279,23 @@ describe('Edemy Full-Stack API & MongoDB Integration', () => {
     assert.equal(dashRes.body.stats.totalEnrollments, 1);
     assert.equal(dashRes.body.stats.completedEnrollments, 1);
     assert.equal(dashRes.body.stats.totalCourses, 1);
+
+    // Manual thumbnail YouTube watch URL normalization
+    const thumbCourseRes = await request(app)
+      .post('/api/admin/courses')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'YouTube Thumb Test',
+        description: 'Testing manual YouTube thumbnail normalization',
+        thumbnail: 'https://www.youtube.com/watch?v=UuIEbpQms8o',
+        stack: 'MERN Stack',
+        level: 'Beginner',
+        isPublished: true,
+      });
+    assert.equal(thumbCourseRes.status, 201);
+    assert.equal(
+      thumbCourseRes.body.course.thumbnail,
+      'https://img.youtube.com/vi/UuIEbpQms8o/hqdefault.jpg'
+    );
   });
 });

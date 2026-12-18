@@ -1,5 +1,6 @@
 import {
   CheckCircle2,
+  Circle,
   Clock,
   ExternalLink,
   Globe,
@@ -9,13 +10,60 @@ import {
   Youtube,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useAppAuth } from '../context/AuthContext';
 import { fetchCourseAiGuide } from '../lib/api';
 
+const STORAGE_KEY = 'edemy_roadmap_progress';
+
+function readStoredProgress() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+
 export default function AiStudyGuidePanel({ courseId, initialGuide = null }) {
+  const { isSignedIn, user, saveRoadmapMilestone } = useAppAuth();
   const [guide, setGuide] = useState(initialGuide);
   const [loading, setLoading] = useState(!initialGuide && Boolean(courseId));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [progressMap, setProgressMap] = useState(() => readStoredProgress());
+
+  useEffect(() => {
+    if (isSignedIn && user?.roadmapProgress) {
+      setProgressMap((prev) => ({ ...prev, ...user.roadmapProgress }));
+    }
+  }, [isSignedIn, user?.roadmapProgress]);
+
+  async function toggleStep(stepNumber) {
+    const scope = courseId
+      ? `course:${courseId}`
+      : `topic:${(guide?.overview || 'custom').slice(0, 40)}`;
+    const milestoneKey = `${scope}:step:${stepNumber}`;
+    const nextVal = !progressMap[milestoneKey];
+
+    setProgressMap((prev) => {
+      const updated = { ...prev };
+      if (nextVal) updated[milestoneKey] = true;
+      else delete updated[milestoneKey];
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // ignore storage errors
+      }
+      return updated;
+    });
+
+    if (isSignedIn && saveRoadmapMilestone) {
+      try {
+        await saveRoadmapMilestone(milestoneKey, nextVal);
+      } catch {
+        // keep optimistic state
+      }
+    }
+  }
 
   useEffect(() => {
     if (initialGuide) {
@@ -109,33 +157,92 @@ export default function AiStudyGuidePanel({ courseId, initialGuide = null }) {
         )}
       </div>
 
-      {/* Detailed Step-by-Step Roadmap */}
-      {(guide.roadmap || []).length > 0 && (
+      {/* Detailed Step-by-Step Roadmap with Interactive Progress */}
+      {(guide.roadmap || []).length > 0 && (() => {
+        const scope = courseId
+          ? `course:${courseId}`
+          : `topic:${(guide?.overview || 'custom').slice(0, 40)}`;
+        const completedCount = guide.roadmap.filter(
+          (s) => progressMap[`${scope}:step:${s.stepNumber}`]
+        ).length;
+        const pct = Math.round((completedCount / guide.roadmap.length) * 100);
+
+        return (
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Step-by-Step Learning Roadmap ({guide.roadmap.length} Steps)
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Step-by-Step Learning Roadmap ({guide.roadmap.length} Steps)
+            </h3>
+            <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+              {completedCount} / {guide.roadmap.length} completed ({pct}%)
+            </span>
+          </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+            <div
+              className="h-full rounded-full bg-emerald-500 transition-all"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
           <div className="mt-3 space-y-3">
-            {guide.roadmap.map((step) => (
+            {guide.roadmap.map((step) => {
+              const milestoneKey = `${scope}:step:${step.stepNumber}`;
+              const isStepDone = Boolean(progressMap[milestoneKey]);
+              return (
               <div
                 key={step.stepNumber}
-                className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950/60"
+                className={`rounded-xl border p-4 transition-colors ${
+                  isStepDone
+                    ? 'border-emerald-300 bg-emerald-50/40 dark:border-emerald-900/70 dark:bg-emerald-950/20'
+                    : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950/60'
+                }`}
               >
                 <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-xs font-bold text-white">
-                      {step.stepNumber}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleStep(step.stepNumber)}
+                      aria-label={isStepDone ? 'Mark step incomplete' : 'Mark step completed'}
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white transition-colors ${
+                        isStepDone
+                          ? 'bg-emerald-600'
+                          : 'bg-indigo-600 hover:bg-indigo-700'
+                      }`}
+                    >
+                      {isStepDone ? <CheckCircle2 className="h-4 w-4" /> : step.stepNumber}
+                    </button>
                     <p className="text-sm font-bold text-slate-900 dark:text-white">
                       {step.title}
                     </p>
                   </div>
-                  {step.estimatedHours && (
-                    <span className="inline-flex w-fit items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                      <Clock className="h-3 w-3 text-indigo-500" />
-                      {step.estimatedHours}
-                    </span>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleStep(step.stepNumber)}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                        isStepDone
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                          : 'border border-slate-200 bg-white text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                      }`}
+                    >
+                      {isStepDone ? (
+                        <>
+                          <CheckCircle2 className="h-3 w-3" />
+                          Done
+                        </>
+                      ) : (
+                        <>
+                          <Circle className="h-3 w-3" />
+                          Mark Done
+                        </>
+                      )}
+                    </button>
+                    {step.estimatedHours && (
+                      <span className="inline-flex w-fit items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        <Clock className="h-3 w-3 text-indigo-500" />
+                        {step.estimatedHours}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
@@ -185,10 +292,12 @@ export default function AiStudyGuidePanel({ courseId, initialGuide = null }) {
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Valuable YouTube Videos + Trusted Websites */}
       <div className="grid gap-6 lg:grid-cols-2">

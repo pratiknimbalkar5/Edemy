@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   CheckCircle2,
+  Circle,
   Clock,
   Compass,
   Layers,
@@ -8,12 +9,53 @@ import {
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import LoadingSpinner from '../components/LoadingSpinner';
+import { useAppAuth } from '../context/AuthContext';
 import { fetchRoadmaps } from '../lib/api';
 
+const STORAGE_KEY = 'edemy_roadmap_progress';
+
+function readStoredProgress() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+
 export default function RoadmapsPage() {
+  const { isSignedIn, user, saveRoadmapMilestone } = useAppAuth();
   const [roadmaps, setRoadmaps] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [loading, setLoading] = useState(true);
+  const [progressMap, setProgressMap] = useState(() => readStoredProgress());
+
+  useEffect(() => {
+    if (isSignedIn && user?.roadmapProgress) {
+      setProgressMap((prev) => ({ ...prev, ...user.roadmapProgress }));
+    }
+  }, [isSignedIn, user?.roadmapProgress]);
+
+  async function toggleStepDone(milestoneKey) {
+    const nextVal = !progressMap[milestoneKey];
+    setProgressMap((prev) => {
+      const updated = { ...prev };
+      if (nextVal) updated[milestoneKey] = true;
+      else delete updated[milestoneKey];
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // ignore storage quota errors
+      }
+      return updated;
+    });
+    if (isSignedIn && saveRoadmapMilestone) {
+      try {
+        await saveRoadmapMilestone(milestoneKey, nextVal);
+      } catch {
+        // keep optimistic local progress
+      }
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -96,23 +138,84 @@ export default function RoadmapsPage() {
             </div>
           </div>
 
+          {/* Interactive Progress Summary */}
+          {(() => {
+            const totalSteps = activeRoadmap.steps.length;
+            const doneSteps = activeRoadmap.steps.filter(
+              (s) => progressMap[`stack:${activeRoadmap.id}:step:${s.step}`]
+            ).length;
+            const pct = totalSteps > 0 ? Math.round((doneSteps / totalSteps) * 100) : 0;
+            return (
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span className="text-slate-700 dark:text-slate-200">
+                    Roadmap Progress: {doneSteps} / {totalSteps} steps completed
+                  </span>
+                  <span className="text-indigo-600 dark:text-indigo-400">{pct}%</span>
+                </div>
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Numbered Steps */}
           <div className="space-y-4">
-            {activeRoadmap.steps.map((step, index) => (
+            {activeRoadmap.steps.map((step, index) => {
+              const milestoneKey = `stack:${activeRoadmap.id}:step:${step.step}`;
+              const isDone = Boolean(progressMap[milestoneKey]);
+              return (
               <div
                 key={step.step}
-                className="relative flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:border-indigo-200 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700 sm:flex-row sm:items-center"
+                className={`relative flex flex-col justify-between gap-4 rounded-2xl border p-6 shadow-sm transition-all sm:flex-row sm:items-center ${
+                  isDone
+                    ? 'border-emerald-300 bg-emerald-50/40 dark:border-emerald-900/70 dark:bg-emerald-950/20'
+                    : 'border-slate-200 bg-white hover:border-indigo-200 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700'
+                }`}
               >
                 <div className="flex items-start gap-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-sm font-extrabold text-white">
-                    {index + 1}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleStepDone(milestoneKey)}
+                    aria-label={isDone ? 'Mark milestone incomplete' : 'Mark milestone completed'}
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold transition-colors ${
+                      isDone
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-indigo-600 text-white hover:bg-indigo-700'
+                    }`}
+                  >
+                    {isDone ? <CheckCircle2 className="h-5 w-5" /> : index + 1}
+                  </button>
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">
                         Step {step.step}
                       </span>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                      <button
+                        type="button"
+                        onClick={() => toggleStepDone(milestoneKey)}
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                          isDone
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        {isDone ? (
+                          <>
+                            <CheckCircle2 className="h-3 w-3" />
+                            Done
+                          </>
+                        ) : (
+                          <>
+                            <Circle className="h-3 w-3" />
+                            Mark Done
+                          </>
+                        )}
+                      </button>
                     </div>
                     <h3 className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white">
                       {step.title}
@@ -145,7 +248,8 @@ export default function RoadmapsPage() {
                   </Link>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

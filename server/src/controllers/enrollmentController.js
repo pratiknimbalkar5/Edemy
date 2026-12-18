@@ -168,3 +168,84 @@ export async function toggleLectureProgress(req, res, next) {
     return next(err);
   }
 }
+
+/**
+ * Updates lastWatchedLectureId and/or per-lecture personal notes for an enrolled learner.
+ */
+export async function updateLearnerActivity(req, res, next) {
+  try {
+    if (req.currentUser?.role === 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Learner study activity is only available for student accounts.',
+      });
+    }
+
+    const { courseId } = req.params;
+    const { lastWatchedLectureId, noteLectureId, noteText } = req.body || {};
+
+    if (!mongoose.Types.ObjectId.isValid(courseId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid courseId is required.',
+      });
+    }
+
+    const course = await Course.findById(courseId);
+    if (!course || !course.isPublished) {
+      return res.status(404).json({
+        success: false,
+        message: 'Course not found.',
+      });
+    }
+
+    const actorId =
+      req.authUserId || req.currentUser.clerkId || String(req.currentUser._id);
+
+    let enrollment = await Enrollment.findOne({
+      userId: actorId,
+      course: course._id,
+    });
+
+    if (!enrollment) {
+      enrollment = await Enrollment.create({
+        userId: actorId,
+        user: req.currentUser._id,
+        course: course._id,
+        amountPaid: 0,
+      });
+    }
+
+    if (typeof lastWatchedLectureId === 'string' && lastWatchedLectureId.trim()) {
+      enrollment.lastWatchedLectureId = lastWatchedLectureId.trim();
+    }
+
+    if (typeof noteLectureId === 'string' && noteLectureId.trim() && typeof noteText === 'string') {
+      const notesObj =
+        enrollment.lectureNotes && typeof enrollment.lectureNotes === 'object'
+          ? { ...enrollment.lectureNotes }
+          : {};
+      const cleanId = noteLectureId.trim();
+      const trimmedNote = noteText.trimEnd();
+      if (trimmedNote) {
+        notesObj[cleanId] = trimmedNote;
+      } else {
+        delete notesObj[cleanId];
+      }
+      enrollment.lectureNotes = notesObj;
+      if (typeof enrollment.markModified === 'function') {
+        enrollment.markModified('lectureNotes');
+      }
+    }
+
+    await enrollment.save();
+
+    return res.json({
+      success: true,
+      lastWatchedLectureId: enrollment.lastWatchedLectureId || '',
+      lectureNotes: enrollment.lectureNotes || {},
+    });
+  } catch (err) {
+    return next(err);
+  }
+}

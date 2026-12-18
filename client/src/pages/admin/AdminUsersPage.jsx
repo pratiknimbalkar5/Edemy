@@ -56,7 +56,7 @@ export default function AdminUsersPage() {
           Users & Roles
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          View registered learners and administrators stored in MongoDB.
+          View registered learners and educators stored in Edemy.
         </p>
       </div>
 
@@ -112,7 +112,7 @@ export default function AdminUsersPage() {
                             : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                         }`}
                       >
-                        {u.role}
+                        {u.role === 'admin' ? 'Educator' : 'Student'}
                       </span>
                     </td>
                     <td className="px-5 py-4 text-right">
@@ -124,8 +124,8 @@ export default function AdminUsersPage() {
                         }
                         className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                       >
-                        <option value="student">student</option>
-                        <option value="admin">admin</option>
+                        <option value="student">Student</option>
+                        <option value="admin">Educator</option>
                       </select>
                     </td>
                   </tr>

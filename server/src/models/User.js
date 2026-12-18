@@ -60,6 +60,10 @@ const userSchema = new mongoose.Schema(
       enum: ['student', 'admin'],
       default: 'student',
     },
+    roadmapProgress: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
   },
   { timestamps: true }
 );
@@ -71,6 +75,9 @@ const User = createDualModel(MongooseUser, 'users', {
     doc.email = String(doc.email || '').trim().toLowerCase();
     doc.role = doc.role || 'student';
     doc.authProvider = doc.authProvider || 'local';
+    if (!doc.roadmapProgress || typeof doc.roadmapProgress !== 'object') {
+      doc.roadmapProgress = {};
+    }
   },
 });
 export default User;

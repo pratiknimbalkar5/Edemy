@@ -139,7 +139,7 @@ export default function SignInPage() {
               }}
               className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-300"
             >
-              Fill Admin Login
+              Fill Educator Login
             </button>
           </div>
         </div>

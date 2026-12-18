@@ -59,6 +59,7 @@ function createInitialStore() {
     authProvider: 'local',
     imageUrl: '',
     role: 'admin',
+    roadmapProgress: {},
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -76,6 +77,7 @@ function createInitialStore() {
     authProvider: 'local',
     imageUrl: '',
     role: 'student',
+    roadmapProgress: {},
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -93,6 +95,8 @@ function createInitialStore() {
         completedLectures: ['lec-101'],
         certificateId: '',
         completedAt: null,
+        lastWatchedLectureId: 'lec-101',
+        lectureNotes: {},
         enrolledAt: nowIso,
         createdAt: nowIso,
         updatedAt: nowIso,
@@ -107,6 +111,8 @@ function createInitialStore() {
         completedLectures: ['lec-101'],
         certificateId: 'EDEMY-DEMO01',
         completedAt: nowIso,
+        lastWatchedLectureId: 'lec-101',
+        lectureNotes: {},
         enrolledAt: nowIso,
         createdAt: nowIso,
         updatedAt: nowIso,

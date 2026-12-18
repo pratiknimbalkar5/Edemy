@@ -149,6 +149,12 @@ export default function MyEnrollmentsPage() {
               totalLectures > 0
                 ? Math.round((doneCount / totalLectures) * 100)
                 : 0;
+            const flatLectures = (course.chapters || []).flatMap(
+              (ch) => ch.lectures || []
+            );
+            const lastWatchedLecture = flatLectures.find(
+              (l) => l.lectureId === item.lastWatchedLectureId
+            );
 
             return (
               <div
@@ -188,6 +194,11 @@ export default function MyEnrollmentsPage() {
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     by {course.instructorName}
                   </p>
+                  {lastWatchedLecture && (
+                    <p className="mt-1.5 line-clamp-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                      Resume: {lastWatchedLecture.lectureTitle}
+                    </p>
+                  )}
 
                   <div className="mt-4">
                     <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -214,7 +225,9 @@ export default function MyEnrollmentsPage() {
                       <PlayCircle className="h-4 w-4" />
                       {item.status === 'completed'
                         ? 'Revisit Course'
-                        : 'Continue Learning'}
+                        : lastWatchedLecture
+                          ? 'Resume Learning'
+                          : 'Continue Learning'}
                     </Link>
 
                     {!isAdmin && item.status === 'completed' && (

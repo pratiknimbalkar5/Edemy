@@ -21,7 +21,7 @@ export default function AdminDashboardPage() {
       } catch (err) {
         if (active) {
           setError(
-            err.response?.data?.message || 'Failed to load admin analytics.'
+            err.response?.data?.message || 'Failed to load educator analytics.'
           );
         }
       } finally {
@@ -34,7 +34,7 @@ export default function AdminDashboardPage() {
     };
   }, [getToken]);
 
-  if (loading) return <LoadingSpinner label="Loading admin dashboard..." />;
+  if (loading) return <LoadingSpinner label="Loading educator dashboard..." />;
 
   if (error) {
     return (

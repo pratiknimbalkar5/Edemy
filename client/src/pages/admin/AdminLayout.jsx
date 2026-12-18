@@ -22,7 +22,7 @@ export default function AdminLayout() {
         <aside className="w-full shrink-0 lg:w-64">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <p className="px-3 text-xs font-bold uppercase tracking-wider text-slate-400">
-              Admin Panel
+              Educator Panel
             </p>
             <nav className="mt-3 flex flex-wrap gap-1.5 lg:flex-col">
               {ADMIN_LINKS.map((item) => {

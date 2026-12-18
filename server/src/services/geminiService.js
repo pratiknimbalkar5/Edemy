@@ -325,3 +325,201 @@ function buildCuratedGuide({
     websites: defaultSites,
   };
 }
+
+const DOUBT_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    answer: { type: Type.STRING },
+    keyTakeaways: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+    exampleSnippet: { type: Type.STRING },
+  },
+  required: ['answer', 'keyTakeaways', 'exampleSnippet'],
+};
+
+const QUIZ_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    questions: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          id: { type: Type.STRING },
+          question: { type: Type.STRING },
+          options: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+          correctIndex: { type: Type.INTEGER },
+          explanation: { type: Type.STRING },
+        },
+        required: ['id', 'question', 'options', 'correctIndex', 'explanation'],
+      },
+    },
+  },
+  required: ['questions'],
+};
+
+/**
+ * Answers a student's question grounded in the active course and lecture.
+ */
+export async function answerLectureDoubt({
+  courseTitle,
+  chapterTitle = '',
+  lectureTitle = '',
+  lectureNotes = '',
+  question,
+  level = 'Beginner',
+}) {
+  if (isGeminiConfigured()) {
+    try {
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+      const prompt = `You are a friendly coding & computer science tutor on Edemy.
+Course: "${courseTitle}" (${level})
+${chapterTitle ? `Chapter: "${chapterTitle}"` : ''}
+${lectureTitle ? `Current Lecture: "${lectureTitle}"` : ''}
+${lectureNotes ? `Lecture Summary: "${lectureNotes}"` : ''}
+
+Student's Doubt: "${question}"
+
+Respond with:
+- "answer": A clear, easy-to-follow 2–4 sentence explanation directly resolving their question in the context of this lesson.
+- "keyTakeaways": 3 concise bullet takeaways reinforcing the core rule or concept.
+- "exampleSnippet": One short, clean illustrative code or workflow snippet (or empty string if purely conceptual).`;
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.5-flash-lite',
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: DOUBT_RESPONSE_SCHEMA,
+          temperature: 0.3,
+        },
+      });
+      const parsed = JSON.parse(response.text);
+      return {
+        source: 'gemini',
+        answer: parsed.answer,
+        keyTakeaways: Array.isArray(parsed.keyTakeaways)
+          ? parsed.keyTakeaways.slice(0, 4)
+          : [],
+        exampleSnippet: parsed.exampleSnippet || '',
+      };
+    } catch (err) {
+      console.warn('Gemini doubt solver fallback:', err.message);
+    }
+  }
+
+  const contextLabel = lectureTitle || courseTitle;
+  return {
+    source: 'curated',
+    answer: `Great question about "${contextLabel}". In ${courseTitle}, focus on breaking this step into small verifiable inputs and outputs: trace how data enters, transforms inside the core block covered in "${lectureNotes || contextLabel}", and outputs cleanly.`,
+    keyTakeaways: [
+      `Re-watch the core explanation inside "${lectureTitle || courseTitle}" and trace each step on a tiny example.`,
+      'Test edge cases (empty values, invalid inputs, boundary conditions) one by one.',
+      'Write a 5–10 line standalone snippet practicing this concept before moving to the next lecture.',
+    ],
+    exampleSnippet: `// Practice checklist for ${contextLabel}\n// 1. Define small input\n// 2. Apply step covered in lesson\n// 3. Log & verify expected output`,
+  };
+}
+
+/**
+ * Generates 3 lecture-specific MCQ comprehension questions with explanations.
+ */
+export async function generateLectureQuiz({
+  courseTitle,
+  chapterTitle = '',
+  lectureTitle = '',
+  lectureNotes = '',
+  level = 'Beginner',
+}) {
+  if (isGeminiConfigured()) {
+    try {
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+      const prompt = `Create 3 short comprehension multiple-choice questions to check a student's understanding of this lesson:
+Course: "${courseTitle}" (${level})
+${chapterTitle ? `Chapter: "${chapterTitle}"` : ''}
+${lectureTitle ? `Lecture: "${lectureTitle}"` : ''}
+${lectureNotes ? `Key Focus: "${lectureNotes}"` : ''}
+
+Rules:
+- Return exactly 3 questions in "questions".
+- Each question must have 4 options ("options"), a 0-based "correctIndex" (0..3), and a 1-sentence "explanation".
+- Keep questions practical and directly connected to "${lectureTitle || courseTitle}".`;
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.5-flash-lite',
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: QUIZ_RESPONSE_SCHEMA,
+          temperature: 0.35,
+        },
+      });
+      const parsed = JSON.parse(response.text);
+      const questions = (parsed.questions || []).slice(0, 3).map((q, idx) => ({
+        id: q.id || `q-${idx + 1}`,
+        question: q.question,
+        options: Array.isArray(q.options) ? q.options.slice(0, 4) : [],
+        correctIndex:
+          Number.isInteger(q.correctIndex) && q.correctIndex >= 0 && q.correctIndex < 4
+            ? q.correctIndex
+            : 0,
+        explanation: q.explanation || '',
+      }));
+      if (questions.length >= 3) {
+        return { source: 'gemini', questions };
+      }
+    } catch (err) {
+      console.warn('Gemini lecture quiz fallback:', err.message);
+    }
+  }
+
+  const label = lectureTitle || courseTitle;
+  return {
+    source: 'curated',
+    questions: [
+      {
+        id: 'q-1',
+        question: `What is the primary goal covered in "${label}"?`,
+        options: [
+          lectureNotes || `Understanding and applying the core concepts of ${label}`,
+          'Deleting project dependencies before running code',
+          'Skipping foundational syntax and jumping straight to production hosting',
+          'Avoiding structured problem decomposition',
+        ],
+        correctIndex: 0,
+        explanation: `This lesson focuses directly on: ${lectureNotes || label}.`,
+      },
+      {
+        id: 'q-2',
+        question: `When practicing concepts from ${courseTitle} (${level}), what builds retention fastest?`,
+        options: [
+          'Only watching passively without writing any code',
+          'Implementing a small hands-on example and testing edge cases',
+          'Memorizing documentation pages word-for-word without running code',
+          'Ignoring error messages during experiments',
+        ],
+        correctIndex: 1,
+        explanation:
+          'Active hands-on practice on small examples exposes subtle misconceptions right away.',
+      },
+      {
+        id: 'q-3',
+        question: `Before moving past "${label}", what should you verify in your workspace?`,
+        options: [
+          'That you can explain the input, transformation, and expected output clearly',
+          'That zero tests or checks were run locally',
+          'That secrets are hardcoded inside source files',
+          'That all comments and variable names are removed',
+        ],
+        correctIndex: 0,
+        explanation:
+          'Being able to trace inputs and outputs confirms true conceptual clarity.',
+      },
+    ],
+  };
+}

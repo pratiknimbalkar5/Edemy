@@ -70,7 +70,7 @@ export default function ProfilePage() {
             </h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               {isAdmin
-                ? 'Manage your instructor and administrator account details.'
+                ? 'Manage your educator account details.'
                 : 'Manage your account details and customize the name printed on your Edemy certificates.'}
             </p>
           </div>
@@ -78,7 +78,7 @@ export default function ProfilePage() {
             to={isAdmin ? '/admin' : '/my-enrollments'}
             className="w-fit rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            {isAdmin ? 'Go to Admin Dashboard' : 'Go to My Learning'}
+            {isAdmin ? 'Go to Educator Dashboard' : 'Go to My Learning'}
           </Link>
         </div>
 
@@ -111,7 +111,7 @@ export default function ProfilePage() {
                     ) : (
                       <UserIcon className="h-3 w-3" />
                     )}
-                    {isAdmin ? 'Admin' : 'Student'}
+                    {isAdmin ? 'Educator' : 'Student'}
                   </span>
                   <span className="text-xs text-slate-400">
                     Auth: {authMode === 'clerk' ? 'Clerk' : 'Edemy Account'}

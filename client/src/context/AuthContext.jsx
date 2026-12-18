@@ -10,6 +10,7 @@ import {
   fetchCurrentUser,
   loginLocalUser,
   registerLocalUser,
+  updateRoadmapProgressApi,
   updateUserProfile,
 } from '../lib/api';
 import { clerkPublishableKey, isClerkKeyConfigured } from '../lib/clerkConfig';
@@ -58,6 +59,19 @@ function ClerkAuthBridge({ children }) {
     [getToken]
   );
 
+  const saveRoadmapMilestone = useCallback(
+    async (key, completed) => {
+      const token = await getToken();
+      const roadmapProgress = await updateRoadmapProgressApi(
+        { key, completed },
+        token
+      );
+      setBackendUser((prev) => (prev ? { ...prev, roadmapProgress } : prev));
+      return roadmapProgress;
+    },
+    [getToken]
+  );
+
   const role =
     backendUser?.role ||
     clerkUser?.publicMetadata?.role ||
@@ -85,12 +99,14 @@ function ClerkAuthBridge({ children }) {
             clerkUser.primaryEmailAddress?.emailAddress ||
             '',
           imageUrl: clerkUser.imageUrl || '',
+          roadmapProgress: backendUser?.roadmapProgress || {},
         }
       : null,
     role,
     isAdmin: role === 'admin',
     getToken,
     updateProfile,
+    saveRoadmapMilestone,
     signOut,
   };
 
@@ -157,6 +173,19 @@ function LocalJwtAuthProvider({ children }) {
     [token]
   );
 
+  const saveRoadmapMilestone = useCallback(
+    async (key, completed) => {
+      const currentToken = localStorage.getItem(TOKEN_KEY) || token;
+      const roadmapProgress = await updateRoadmapProgressApi(
+        { key, completed },
+        currentToken
+      );
+      setUser((prev) => (prev ? { ...prev, roadmapProgress } : prev));
+      return roadmapProgress;
+    },
+    [token]
+  );
+
   const signOut = useCallback(async () => {
     localStorage.removeItem(TOKEN_KEY);
     setToken('');
@@ -181,6 +210,7 @@ function LocalJwtAuthProvider({ children }) {
     login,
     register,
     updateProfile,
+    saveRoadmapMilestone,
     signOut,
   };
 

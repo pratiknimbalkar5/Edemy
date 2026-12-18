@@ -2,7 +2,9 @@ import mongoose from 'mongoose';
 import Course from '../models/Course.js';
 import Enrollment from '../models/Enrollment.js';
 import {
+  answerLectureDoubt,
   generateCourseStudyGuide,
+  generateLectureQuiz,
   isGeminiConfigured,
 } from '../services/geminiService.js';
 
@@ -436,6 +438,98 @@ export async function generateTopicAiGuide(req, res, next) {
     });
 
     return res.json({ success: true, topic: trimmedTopic, guide });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+function findLectureContext(course, lectureId) {
+  for (const ch of course.chapters || []) {
+    for (const lec of ch.lectures || []) {
+      if (lec.lectureId === lectureId) {
+        return { chapter: ch, lecture: lec };
+      }
+    }
+  }
+  return { chapter: course.chapters?.[0] || null, lecture: null };
+}
+
+/**
+ * Answers a learner doubt grounded in a course & active lecture using Gemini AI.
+ */
+export async function askLectureDoubt(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { lectureId = '', question = '' } = req.body || {};
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Invalid course ID.' });
+    }
+
+    const trimmedQuestion = question.trim();
+    if (!trimmedQuestion) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a question about this lecture.',
+      });
+    }
+
+    const course = await Course.findById(id).lean();
+    if (!course || !course.isPublished) {
+      return res
+        .status(404)
+        .json({ success: false, message: 'Course not found.' });
+    }
+
+    const { chapter, lecture } = findLectureContext(course, lectureId);
+    const reply = await answerLectureDoubt({
+      courseTitle: course.title,
+      chapterTitle: chapter?.chapterTitle || '',
+      lectureTitle: lecture?.lectureTitle || '',
+      lectureNotes: lecture?.notes || '',
+      question: trimmedQuestion,
+      level: course.level,
+    });
+
+    return res.json({ success: true, reply });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * Generates a 3-question comprehension checkpoint quiz for the active lecture.
+ */
+export async function getLectureQuiz(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { lectureId = '' } = req.body || {};
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Invalid course ID.' });
+    }
+
+    const course = await Course.findById(id).lean();
+    if (!course || !course.isPublished) {
+      return res
+        .status(404)
+        .json({ success: false, message: 'Course not found.' });
+    }
+
+    const { chapter, lecture } = findLectureContext(course, lectureId);
+    const quiz = await generateLectureQuiz({
+      courseTitle: course.title,
+      chapterTitle: chapter?.chapterTitle || '',
+      lectureTitle: lecture?.lectureTitle || '',
+      lectureNotes: lecture?.notes || '',
+      level: course.level,
+    });
+
+    return res.json({ success: true, quiz });
   } catch (err) {
     return next(err);
   }
